@@ -1,3 +1,24 @@
+# Agentflow
+
+> **Agentflow is a founder-focused v2 fork of [OpenOutreach](https://github.com/eracle/OpenOutreach)** — a self-hosted, browserless, email-first AI sales agent, retuned to target founders, investors, and creators and to keep the pipeline discovering instead of idling.
+
+## What's new in the v2 upgrade
+
+Agentflow keeps OpenOutreach's engine (Django + SQLite daemon, Gaussian-Process active-learning qualifier, agentic SMTP/IMAP outreach) and layers on:
+
+| Area | Change |
+|------|--------|
+| **Founder-first ICP** | The ICP generator (`icp_filters.j2`) is constrained to founder / senior-leader / investor / creator titles and hard-excludes agencies, HR, sales/SDR/BDR, coaches, students, and every listed geo (India + major Indian cities). |
+| **Stricter qualification** | `qualify_lead.j2` scores each lead **0–100** with a HARD AUTO-REJECT block; `qualify_with_llm` enforces a **≥70 gate** (and `qualified=True`) to accept — uncertainty rejects. |
+| **Hyper-personalized openers** | `email_opener.j2` requires one real, researched detail per email (recent post / podcast / newsletter / launch), falls back to company/role (never a generic template), and bans emojis, AI/automation mentions, hard pitches, meeting-asks, and em dashes. |
+| **Discovery-first scheduler** | Task priority inverted to `find_email → email → collect_email → follow_up (last)`, so follow-ups never delay new-lead discovery (bounded by the daily send cap). |
+| **Responsive daemon** | The old 1-hour idle sleep is capped at ~2 min + jitter; each wake re-reconciles and tops up discovery instead of sitting idle. |
+| **Action logging** | A greppable `EVENT <action> \| k=v` log covers `lead_discovered`, `lead_qualified`, `lead_rejected`, `email_sent`, `email_skipped`, `follow_up_sent`, `reply_received`, `task_failed`. |
+
+Setup, dependencies, and everything below are unchanged from upstream OpenOutreach.
+
+---
+
 ![OpenOutreach Logo](docs/logo.png)
 
 > **Describe your product. Define your target market. The AI finds the leads and emails them for you.**
