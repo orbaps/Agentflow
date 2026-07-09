@@ -17,6 +17,8 @@ from openoutreach.core.conf import (
     ACTIVE_START_HOUR,
     CAMPAIGN_CONFIG,
     ENABLE_ACTIVE_HOURS,
+    IDLE_SLEEP_JITTER_S,
+    MAX_IDLE_SLEEP_S,
 )
 from openoutreach.core.ml.qualifier import BayesianQualifier, KitQualifier
 from openoutreach.core.models import Task
@@ -156,6 +158,22 @@ def seconds_until_active(tz_name: str | None) -> float:
     return (candidate - now).total_seconds()
 
 
+def _capped_idle_sleep(wait: float | None) -> float:
+    """Bound an idle wait to the v2 responsiveness cadence (plan #2/#12).
+
+    Whatever the queue says the next wait is (a far-future follow_up, or None
+    for an empty queue), the daemon never sleeps longer than ``MAX_IDLE_SLEEP_S``
+    plus a little jitter. On the next wake it re-reconciles and tops up
+    discovery, so it keeps finding new founders instead of parking for an hour.
+    ``None`` (empty queue) is treated as "sleep the full cap"."""
+    import random
+
+    ceiling = MAX_IDLE_SLEEP_S + random.uniform(0, IDLE_SLEEP_JITTER_S)
+    if wait is None:
+        return ceiling
+    return min(wait, ceiling)
+
+
 # ------------------------------------------------------------------
 # Task queue worker
 # ------------------------------------------------------------------
@@ -238,18 +256,26 @@ def run_daemon(session):
             # Nothing ready — reconcile the queue from CRM state. Any deal
             # stuck without a pending task (e.g. because a prior handler
             # crashed) gets a fresh task here; this is the retry mechanism.
+            # reconcile() also flushes a fresh find_email/discovery slot when
+            # there's send-headroom, so an "empty" queue keeps discovering.
             from openoutreach.core.scheduler import reconcile
             reconcile(session)
 
+            # v2 cadence (plan #2/#12): never park for an hour. Cap the idle
+            # wait to ~2 min + jitter so the daemon wakes, re-reconciles, and
+            # tops up discovery instead of going idle. A due task (wait==0)
+            # loops straight back to claim it.
             wait = Task.objects.seconds_to_next()
-            if wait is None:
-                logger.info("Queue empty after reconcile — sleeping 1h")
-                sleep_with_heartbeat(3600, heartbeat, "queue empty")
+            if wait is not None and wait <= 0:
                 continue
-            if wait > 0:
-                logger.info("Next task in %s — sleeping", _hm(wait))
+            nap = _capped_idle_sleep(wait)
+            if wait is None:
+                logger.info("Queue empty after reconcile — checking again in %s", _hm(nap))
+                sleep_with_heartbeat(nap, heartbeat, "queue empty — discovering")
+            else:
+                logger.info("Next task in %s — napping %s (stays responsive)", _hm(wait), _hm(nap))
                 sleep_with_heartbeat(
-                    wait, heartbeat, lambda left: f"next task in {_hm(left)}",
+                    nap, heartbeat, lambda left: f"next check in {_hm(left)}",
                 )
             continue
 
@@ -272,6 +298,8 @@ def run_daemon(session):
             handler(task, session, qualifiers)
         except ModelHTTPError as e:
             task.mark_failed()
+            from openoutreach.core.logging import event
+            event("task_failed", type=task.task_type, reason="llm_http_error")
             logger.error(
                 colored("Daemon stopped — LLM API error", "red", attrs=["bold"])
                 + "\n%s\nCheck ai_model (provider:model), llm_api_key, and llm_api_base in Admin → Site Configuration.", e,
@@ -279,6 +307,8 @@ def run_daemon(session):
             return
         except Exception:
             task.mark_failed()
+            from openoutreach.core.logging import event
+            event("task_failed", type=task.task_type, reason="exception")
             logger.exception("Task %s failed", task)
             continue
 

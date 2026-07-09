@@ -27,6 +27,27 @@ def print_banner():
     sys.stdout.flush()
 
 
+# ── Structured action events (v2 — plan #14) ────────────────────────
+# One greppable line per important pipeline action, so an operator can audit the
+# funnel with `grep EVENT`. Every event prints `EVENT <action> | k=v k=v` at INFO.
+# Keep action names stable — they double as the audit vocabulary.
+
+_event_logger = logging.getLogger("openoutreach.events")
+
+
+def event(action: str, **fields) -> None:
+    """Log one structured pipeline action as ``EVENT <action> | k=v ...``.
+
+    Actions used across the pipeline (plan #14): ``lead_discovered``,
+    ``lead_rejected``, ``lead_qualified``, ``email_sent``, ``email_skipped``,
+    ``follow_up_sent``, ``reply_received``, ``task_failed``, ``task_retried``.
+    Fields are rendered in insertion order; None values are dropped.
+    """
+    parts = " ".join(f"{k}={v}" for k, v in fields.items() if v is not None)
+    tag = colored("EVENT", "magenta", attrs=["bold"]) if _color_enabled() else "EVENT"
+    _event_logger.info("%s %s%s", tag, action, f" | {parts}" if parts else "")
+
+
 # ── Colored formatter ───────────────────────────────────────────────
 
 _LEVEL_COLORS = {

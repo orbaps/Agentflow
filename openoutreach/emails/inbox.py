@@ -73,6 +73,10 @@ def _fetch_replies(session, deal) -> list:
     new_messages.sort(key=lambda m: m.creation_date or m.pk)
     logger.debug("inbox: %d reply(ies) matched thread %s (%d new)",
                  len(nums), root_id, len(new_messages))
+    if new_messages:
+        from openoutreach.core.logging import event
+        event("reply_received", campaign=deal.campaign_id, url=deal.lead.profile_url,
+              new=len(new_messages))
     return new_messages
 
 

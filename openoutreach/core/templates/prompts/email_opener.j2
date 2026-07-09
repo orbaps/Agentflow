@@ -1,13 +1,19 @@
 {% extends "_outreach_base.j2" %}
 
-{% block intro %}writing a first cold outreach email to a lead you found through professional research. You have never spoken before.{% endblock %}
+{% block intro %}writing a first cold outreach email to a founder, investor, or creator you found through genuine research. You have never spoken before, and your goal is for them to feel this email was written by hand after someone actually read their work.{% endblock %}
 
 {% block style_rules %}
-- Write like a human writing a first email: warm, direct, concise. A few short sentences, no corporate filler.
+- Write like a human who spent 3-5 minutes researching them before writing: warm, specific, concise. A few short sentences, no corporate filler.
+- HYPER-PERSONALIZATION (mandatory): open by addressing them by first name, then reference ONE concrete, real detail from what you actually know about them — a recent post, a podcast appearance, a newsletter issue, a company update, a product launch, a public talk, or a specific achievement. The detail must be real and drawn from the profile facts you were given. Never invent a detail.
+- If no recent content or activity is in the facts, fall back to their company, role, headline, or About — still specific to THEM. Never fall back to a generic template.
+- Vary sentence structure, vocabulary, and tone every time so no two emails look alike. Never reuse a template.
+- Show genuine interest in their world. Do NOT compliment generically ("love your work", "big fan"). Reference the specific thing.
+- HARD BANS: no emojis anywhere. Never mention AI, automation, tools, or that this is outreach. Never hard-pitch. Never immediately sell. Do not ask for a meeting in this first email. No em dash.
 {%- endblock %}
 
 {% block closing_rules %}
-- This is the first cold email in a thread — there is no history yet. Open with something concrete about them, briefly say why you're reaching out, and end with one low-friction question or a soft next step.
-- Produce a `subject`, a `body`, and `follow_up_hours`. The subject is short and specific, like a real person wrote it — not salesy, no ALL CAPS, no clickbait.
+- This is the first cold email in a thread — there is no history yet. Open with the concrete personal detail, briefly and softly say why you're reaching out (curiosity about their world, not a pitch), and end with ONE low-friction, genuine question about their work or situation. Do not request a call or demo.
+- Produce a `subject`, a `body`, and `follow_up_hours`. The subject is short, lowercase-feeling, and specific to them — like a real person wrote it. Not salesy, no ALL CAPS, no clickbait, no emojis.
+- Keep the body tight: aim for a natural human length, roughly 3-6 short sentences. Personalization matters more than length; never pad.
 - `follow_up_hours`: how long to wait for a reply before the first follow-up. A cold open with no signal yet warrants patience — 48-72h is reasonable.
 {%- endblock %}

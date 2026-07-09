@@ -42,6 +42,18 @@ ACTIVE_END_HOUR = 19    # exclusive, local time
 ACTIVE_TIMEZONE = None  # None → resolve from the operator's onboarding country
 
 # ----------------------------------------------------------------------
+# Daemon idle cadence (v2 responsiveness — plan #2/#12)
+# The daemon never sleeps longer than this between wake-ups: on each wake it
+# re-reconciles (which flushes a fresh find_email/discovery slot whenever there
+# is send-headroom), so it keeps discovering new founders instead of sitting
+# idle. A far-future follow_up or an empty queue no longer parks the daemon for
+# an hour — it wakes ~every 2 minutes to check for the next highest-priority
+# task and to top up discovery. A small random jitter avoids a fixed rhythm.
+# ----------------------------------------------------------------------
+MAX_IDLE_SLEEP_S = 120     # cap on any idle sleep (~2 min)
+IDLE_SLEEP_JITTER_S = 20   # +[0, jitter) random padding so wakes aren't clockwork
+
+# ----------------------------------------------------------------------
 # collect_email poll backoff — the bound leg that polls an in-flight paid
 # lookup. Each still-running poll doubles the delay (BASE·2^attempt, capped at
 # MAX); past DEADLINE the collect leg gives up and reverts the deal to

@@ -85,19 +85,28 @@ class Campaign(models.Model):
 
 class TaskQuerySet(models.QuerySet):
     def _priority_order(self):
-        """Opportunity-cost rank for a single worker: value-to-funnel first.
+        """v2 discovery-first rank for a single worker.
 
-        Every task run defers the rest, so ready work is ranked by what it's
-        worth: a live reply (``follow_up``) and a cheap poll that unblocks a deal
-        (``collect_email``) preempt a cold opener (``email``), which preempts
-        starting new *paid* speculative work (``find_email``). This orders
-        *claiming* among ready tasks only — it must never drive the sleep clock
-        (see ``seconds_to_next``)."""
+        The v2 upgrade inverts the original opportunity-cost order: new-lead
+        discovery must never be delayed by follow-ups (plan #1/#2). Because every
+        task run defers the rest, ready work is now ranked so the pipeline keeps
+        finding and qualifying new founders first, and follow-ups run LAST:
+
+          0  find_email    — the discovery→research→qualify→submit pump (new leads)
+          1  email         — send the personalized opener to a ready lead
+          2  collect_email — check a pending (in-flight) paid lookup
+          3  follow_up     — monitor replies / follow up (lowest priority, LAST)
+
+        Runaway paid spend is not a risk: ``flush_find_email_queue`` only mints a
+        find_email slot when there's mailbox send-headroom for the result today,
+        so discovery-first stays bounded by the daily send cap. Ordering applies
+        to *claiming* among ready tasks only — it must never drive the sleep
+        clock (see ``seconds_to_next``)."""
         return models.Case(
-            models.When(task_type=Task.TaskType.FOLLOW_UP, then=models.Value(0)),
-            models.When(task_type=Task.TaskType.COLLECT_EMAIL, then=models.Value(1)),
-            models.When(task_type=Task.TaskType.EMAIL, then=models.Value(2)),
-            default=models.Value(3),
+            models.When(task_type=Task.TaskType.FIND_EMAIL, then=models.Value(0)),
+            models.When(task_type=Task.TaskType.EMAIL, then=models.Value(1)),
+            models.When(task_type=Task.TaskType.COLLECT_EMAIL, then=models.Value(2)),
+            default=models.Value(3),  # follow_up — LAST
             output_field=models.IntegerField(),
         )
 

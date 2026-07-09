@@ -100,6 +100,9 @@ def _send_reply(session, deal, decision) -> None:
     )
     deal.next_follow_up_at = now + _hours(decision.follow_up_hours)
     deal.save(update_fields=["next_follow_up_at"])
+    from openoutreach.core.logging import event
+    event("follow_up_sent", campaign=deal.campaign.pk, url=deal.lead.profile_url,
+          to=deal.lead.email, next_in_h=decision.follow_up_hours)
 
 
 def _complete(session, deal, decision) -> None:

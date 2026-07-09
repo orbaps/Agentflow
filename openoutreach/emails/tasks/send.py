@@ -39,6 +39,9 @@ def handle_email(task, session, qualifiers):
     deal = get_emailable_deals(session).first() if mailbox else None
     if mailbox is None or deal is None:
         logger.info("[%s] email: nothing to send (empty queue or every box at cap)", campaign)
+        from openoutreach.core.logging import event
+        event("email_skipped", campaign=campaign.pk,
+              reason="no_box_headroom" if mailbox is None else "empty_queue")
         return
 
     public_id = deal.lead.profile_url
@@ -55,6 +58,9 @@ def handle_email(task, session, qualifiers):
     _record_sent_email(session, deal, mailbox, draft, message_id)
     logger.info("[%s] email sent to %s (%s): %s\n%s",
                 campaign, public_id, deal.lead.email, draft.subject, draft.body)
+    from openoutreach.core.logging import event
+    event("email_sent", campaign=campaign.pk, url=public_id,
+          to=deal.lead.email, via=mailbox.from_address, subject=draft.subject)
 
 
 def _record_sent_email(session, deal, mailbox, draft, message_id) -> None:

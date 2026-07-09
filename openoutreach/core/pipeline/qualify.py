@@ -96,6 +96,7 @@ def _save_qualification_result(session, qualifier: BayesianQualifier, profile_ur
     # ever spent on a ranked lead.
     from openoutreach.core.db.deals import create_disqualified_deal
     from openoutreach.core.db.leads import promote_lead_to_deal
+    from openoutreach.core.logging import event
 
     qualifier.update(embedding, label)
 
@@ -105,7 +106,10 @@ def _save_qualification_result(session, qualifier: BayesianQualifier, profile_ur
         except ValueError as e:
             logger.warning("Cannot promote %s: %s — disqualifying", profile_url, e)
             create_disqualified_deal(session, profile_url, reason=str(e))
+            event("lead_rejected", campaign=session.campaign.pk, url=profile_url, reason=str(e))
             return
         logger.info("%s %s: %s", profile_url, colored("QUALIFIED", "green", attrs=["bold"]), reason)
+        event("lead_qualified", campaign=session.campaign.pk, url=profile_url, reason=reason)
     else:
         create_disqualified_deal(session, profile_url, reason=reason)
+        event("lead_rejected", campaign=session.campaign.pk, url=profile_url, reason=reason)

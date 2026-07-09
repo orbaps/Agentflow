@@ -52,4 +52,7 @@ def discover(session) -> int:
     campaign.save(update_fields=["discovery_offset"])
     logger.info("[%s] discovery: %d new lead(s) from %d row(s) (offset now %d)",
                 campaign, created, len(rows), campaign.discovery_offset)
+    from openoutreach.core.logging import event
+    event("lead_discovered", campaign=campaign.pk, new=created,
+          page=len(rows), offset=campaign.discovery_offset)
     return created

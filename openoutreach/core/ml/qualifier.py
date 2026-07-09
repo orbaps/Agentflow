@@ -38,16 +38,32 @@ def format_prediction(prob: float, entropy: float, std: float, n_obs: int) -> st
     return f"P(f>0.5)={prob:.3f}, entropy={entropy:.4f}, std={std:.4f}, obs={n_obs}"
 
 
+# A founder/investor/creator scores >= this to qualify. The LLM prompt
+# (qualify_lead.j2) uses the same 0-100 scale and 70 gate; enforcing it here too
+# means a stray qualified=True with a low score can never slip through.
+QUALIFY_SCORE_THRESHOLD = 70
+
+
 class QualificationDecision(BaseModel):
     """Structured LLM output for lead qualification."""
-    qualified: bool = Field(description="True if the profile is a good prospect, False otherwise")
+    score: int = Field(
+        default=0,
+        ge=0,
+        le=100,
+        description="Fit score 0-100. >=90 textbook fit, 70-89 clear fit, <70 weak/unclear. Auto-reject profiles score 0.",
+    )
+    qualified: bool = Field(description="True only if the profile is a good prospect (score >= 70), False otherwise")
     reason: str = Field(description="Brief explanation for the decision")
 
 
 def qualify_with_llm(profile_text: str, product_docs: str, campaign_target: str) -> tuple[int, str]:
     """Call LLM to qualify a profile. Returns (label, reason).
 
-    label: 1 = accept, 0 = reject.
+    label: 1 = accept, 0 = reject. Accept requires BOTH ``qualified=True`` AND
+    ``score >= QUALIFY_SCORE_THRESHOLD`` — the score gate is enforced here so a
+    stray qualified=True with a sub-threshold score can never slip through.
+    Uncertainty is a reject: the prompt instructs the model to score < 70 when
+    unsure, and this gate turns that into label 0.
     """
     from pydantic_ai import Agent
 
@@ -69,8 +85,10 @@ def qualify_with_llm(profile_text: str, product_docs: str, campaign_target: str)
     )
     decision = run_agent_sync(agent.run(prompt)).output
 
-    label = 1 if decision.qualified else 0
-    return (label, decision.reason)
+    accept = decision.qualified and decision.score >= QUALIFY_SCORE_THRESHOLD
+    label = 1 if accept else 0
+    reason = f"[score {decision.score}] {decision.reason}"
+    return (label, reason)
 
 
 # ---------------------------------------------------------------------------
